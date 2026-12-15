@@ -626,7 +626,7 @@ workflow:
   # show_relocations_settings.show_relocations is enabled, or an empty
   # GeoDataFrame otherwise (ETD/BBMM never show points - a density surface
   # has no equivalent discrete subset). An empty gdf skips the points layer,
-  # and groupbykey drops the skip, so the map just has no points overlay.
+  # and the layer combine drops the skip, so the map just has no points overlay.
 
   - name: Filter Points to MCP Only
     id: home_range_points_gdf
@@ -646,6 +646,20 @@ workflow:
       argnames: df
       argvalues: ${{ workflow.home_range_points_gdf.return }}
 
+  - name: Gate Points for Map
+    id: home_range_points_for_map
+    task: maybe_skip_df
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
+    partial:
+      skip: false
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.home_range_points_wgs84.return }}
+
   - name: Persist Points to Parquet
     id: persist_home_range_points_parquet
     task: persist_geoarrow_for_pydeck
@@ -659,18 +673,17 @@ workflow:
       filename: null
     mapvalues:
       argnames: gdf
-      argvalues: ${{ workflow.home_range_points_wgs84.return }}
+      argvalues: ${{ workflow.home_range_points_for_map.return }}
 
   - name: Combine Points and Data URL
     id: combine_home_range_points_gdf_and_url
-    task: groupbykey
+    task: groupbykey_passthrough_skip
     skipif:
       conditions:
-        - any_keyed_iterables_are_skips
-      unpack_depth: 1
+        - never
     partial:
       iterables:
-        - ${{ workflow.home_range_points_wgs84.return }}
+        - ${{ workflow.home_range_points_for_map.return }}
         - ${{ workflow.persist_home_range_points_parquet.return }}
 
   - name: Home Range Points Layer
@@ -823,6 +836,20 @@ workflow:
           argnames: df
           argvalues: ${{ workflow.home_range_pct_wgs84.return }}
 
+      - name: Gate Home Range Percentiles for Map
+        id: home_range_pct_for_map
+        task: maybe_skip_df
+        skipif:
+          conditions:
+            - any_is_empty_df
+            - any_dependency_skipped
+            - all_geometry_are_none
+        partial:
+          skip: false
+        mapvalues:
+          argnames: df
+          argvalues: ${{ workflow.home_range_pct_display.return }}
+
       - name: Persist Home Range Percentiles to Parquet
         id: persist_home_range_pct_parquet
         task: persist_geoarrow_for_pydeck
@@ -836,18 +863,17 @@ workflow:
           filename: null
         mapvalues:
           argnames: gdf
-          argvalues: ${{ workflow.home_range_pct_display.return }}
+          argvalues: ${{ workflow.home_range_pct_for_map.return }}
 
       - name: Combine Home Range Percentiles and Data URL
         id: combine_home_range_pct_gdf_and_url
-        task: groupbykey
+        task: groupbykey_passthrough_skip
         skipif:
           conditions:
-            - any_keyed_iterables_are_skips
-          unpack_depth: 1
+            - never
         partial:
           iterables:
-            - ${{ workflow.home_range_pct_display.return }}
+            - ${{ workflow.home_range_pct_for_map.return }}
             - ${{ workflow.persist_home_range_pct_parquet.return }}
 
       - name: Home Range Percentile Layer
@@ -889,7 +915,10 @@ workflow:
 
       - name: Combine Percentile and Points Layers
         id: home_range_combined_layers
-        task: groupbykey
+        task: groupbykey_passthrough_skip
+        skipif:
+          conditions:
+            - never
         partial:
           iterables:
             - ${{ workflow.home_range_pct_layer.return }}
@@ -906,7 +935,10 @@ workflow:
 
       - name: Combine Map Layers and Fitted View per Group
         id: home_range_map_and_view
-        task: groupbykey
+        task: groupbykey_passthrough_skip
+        skipif:
+          conditions:
+            - never
         partial:
           iterables:
             - ${{ workflow.home_range_combined_layers.return }}
@@ -930,6 +962,9 @@ workflow:
       - name: Home Range Map Widget Views
         id: home_range_map_widget_views
         task: create_map_v2_widget_single_view
+        skipif:
+          conditions:
+            - never
         partial:
           title: "Home Range Map"
         map:
