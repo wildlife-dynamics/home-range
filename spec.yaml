@@ -46,11 +46,11 @@ metadata:
 
 requirements:
   - name: ecoscope-platform
-    version: ">=2.25.1,<3.0.0"
+    version: ">=2.49.0,<3.0.0"
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.1.1"
+    version: "0.3.8"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -356,6 +356,8 @@ workflow:
       - name: Filters
         id: subject_filters
         task: ecoscope.platform.tasks.config.set_traj_filters
+        partial:
+          trajectory_segment_filter_overrides: []
 
   - id: bounding_box
     task: ecoscope.platform.tasks.config.get_bounding_box
@@ -423,6 +425,7 @@ workflow:
     partial:
       relocations: ${{ workflow.subject_reloc.return }}
       trajectory_segment_filter: ${{ workflow.segment_filter.return }}
+      trajectory_segment_filter_overrides: []
 
   - name: Add Temporal Index to Trajectory
     id: traj_temporal_index
@@ -577,6 +580,8 @@ workflow:
     task: call_home_range_from_args
     partial:
       args: ${{ workflow.home_range_args.return }}
+      groupby_cols: null
+      drop_null_groups: true
     mapvalues:
       argnames: trajectory_gdf
       argvalues: ${{ workflow.subject_traj_groups.return }}
@@ -625,8 +630,8 @@ workflow:
   # literal point subset its hull was computed from) when MCP's own
   # show_relocations_settings.show_relocations is enabled, or an empty
   # GeoDataFrame otherwise (ETD/BBMM never show points - a density surface
-  # has no equivalent discrete subset) - an empty GeoJSON layer renders
-  # nothing, so this stays a no-op without any skipif/branching.
+  # has no equivalent discrete subset). An empty gdf skips the points layer,
+  # and the layer combine drops the skip, so the map just has no points overlay.
 
   - name: Filter Points to MCP Only
     id: home_range_points_gdf
@@ -646,9 +651,54 @@ workflow:
       argnames: df
       argvalues: ${{ workflow.home_range_points_gdf.return }}
 
+  - name: Gate Points for Map
+    id: home_range_points_for_map
+    task: maybe_skip_df
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
+    partial:
+      skip: false
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.home_range_points_wgs84.return }}
+
+  - name: Persist Points to Parquet
+    id: persist_hr_points_parquet
+    task: persist_geoarrow_for_pydeck
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename: null
+    mapvalues:
+      argnames: gdf
+      argvalues: ${{ workflow.home_range_points_for_map.return }}
+
+  - name: Combine Points and Data URL
+    id: combine_hr_points_gdf_and_url
+    task: groupbykey_passthrough_skip
+    skipif:
+      conditions:
+        - never
+    partial:
+      iterables:
+        - ${{ workflow.home_range_points_for_map.return }}
+        - ${{ workflow.persist_hr_points_parquet.return }}
+
   - name: Home Range Points Layer
     id: home_range_points_layer
-    task: create_geojson_layer
+    task: create_geoarrow_scatterplot_layer
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
     partial:
       layer_style:
         filled: true
@@ -656,9 +706,9 @@ workflow:
         get_fill_color: [0, 0, 0]
         get_line_color: [0, 0, 0]
         get_line_width: 0
-        get_point_radius: 1.5
-        point_radius_units: pixels
-        point_radius_min_pixels: 1
+        get_radius: 1.5
+        radius_units: pixels
+        radius_min_pixels: 1
         opacity: 0.8
       legend: null
       # Explicit, not null - null relies on draw_map treating "no tooltip_columns
@@ -670,10 +720,9 @@ workflow:
       tooltip_columns:
         - fixtime
       zoom: false
-      data_url: null
     mapvalues:
-      argnames: geodataframe
-      argvalues: ${{ workflow.home_range_points_wgs84.return }}
+      argnames: [geodataframe, data_url]
+      argvalues: ${{ workflow.combine_hr_points_gdf_and_url.return }}
 
   # Per-group files, hash-named to match the dashboard's per-view "Files" tab
   # (same CompositeFilter -> hash encoding the FE uses for `views_json` keys),
@@ -690,10 +739,11 @@ workflow:
   # ── ETD Home Range Map + Table (per group, merged into dashboard widgets) ──
   #
   # Mirrors subject-tracking's td_map_widget/td_grouped_map_widget pattern: draw
-  # each group's map/table separately, persist each with an auto-generated (hash
-  # based) filename since these are dashboard-only artifacts, wrap each as a
-  # single-view widget, then merge all views into one widget with a view per
-  # group - matching the `merge_widget_views` mechanism exactly.
+  # each group's map/table separately, persist each table and map layer data
+  # with an auto-generated (hash based) filename since these are dashboard-only
+  # artifacts, wrap each as a single-view widget, then merge all views into one
+  # widget with a view per group - matching the `merge_widget_views` mechanism
+  # exactly.
 
   - title: Home Range Map
     type: task-group
@@ -733,6 +783,7 @@ workflow:
         partial:
           columns:
             - percentile
+          skip_missing: false
         mapvalues:
           argnames: df
           argvalues: ${{ workflow.home_range_pct_rounded.return }}
@@ -742,8 +793,11 @@ workflow:
         task: apply_color_map
         partial:
           input_column_name: percentile
-          colormap: RdYlGn_r
+          # Colours follow class order (low to high) since ecoscope 2.43.1, so 50% is red.
+          colormap: RdYlGn
           output_column_name: percentile_color
+          no_data_color: null
+          no_data_value: null
         mapvalues:
           argnames: df
           argvalues: ${{ workflow.home_range_pct_to_string.return }}
@@ -791,9 +845,54 @@ workflow:
           argnames: df
           argvalues: ${{ workflow.home_range_pct_wgs84.return }}
 
+      - name: Gate Home Range Percentiles for Map
+        id: home_range_pct_for_map
+        task: maybe_skip_df
+        skipif:
+          conditions:
+            - any_is_empty_df
+            - any_dependency_skipped
+            - all_geometry_are_none
+        partial:
+          skip: false
+        mapvalues:
+          argnames: df
+          argvalues: ${{ workflow.home_range_pct_display.return }}
+
+      - name: Persist Home Range Percentiles to Parquet
+        id: persist_home_range_pct_parquet
+        task: persist_geoarrow_for_pydeck
+        skipif:
+          conditions:
+            - any_is_empty_df
+            - any_dependency_skipped
+            - all_geometry_are_none
+        partial:
+          root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+          filename: null
+        mapvalues:
+          argnames: gdf
+          argvalues: ${{ workflow.home_range_pct_for_map.return }}
+
+      - name: Combine Home Range Percentiles and Data URL
+        id: combine_hr_pct_gdf_and_url
+        task: groupbykey_passthrough_skip
+        skipif:
+          conditions:
+            - never
+        partial:
+          iterables:
+            - ${{ workflow.home_range_pct_for_map.return }}
+            - ${{ workflow.persist_home_range_pct_parquet.return }}
+
       - name: Home Range Percentile Layer
         id: home_range_pct_layer
-        task: create_geojson_layer
+        task: create_geoarrow_polygon_layer
+        skipif:
+          conditions:
+            - any_is_empty_df
+            - any_dependency_skipped
+            - all_geometry_are_none
         partial:
           layer_style:
             filled: true
@@ -819,14 +918,16 @@ workflow:
           # union of this layer + home_range_points_layer, rather than fitting to just
           # this layer's bounds and potentially cropping out the MCP points overlay.
           zoom: false
-          data_url: null
         mapvalues:
-          argnames: geodataframe
-          argvalues: ${{ workflow.home_range_pct_display.return }}
+          argnames: [geodataframe, data_url]
+          argvalues: ${{ workflow.combine_hr_pct_gdf_and_url.return }}
 
       - name: Combine Percentile and Points Layers
         id: home_range_combined_layers
-        task: groupbykey
+        task: groupbykey_passthrough_skip
+        skipif:
+          conditions:
+            - never
         partial:
           iterables:
             - ${{ workflow.home_range_pct_layer.return }}
@@ -843,7 +944,10 @@ workflow:
 
       - name: Combine Map Layers and Fitted View per Group
         id: home_range_map_and_view
-        task: groupbykey
+        task: groupbykey_passthrough_skip
+        skipif:
+          conditions:
+            - never
         partial:
           iterables:
             - ${{ workflow.home_range_combined_layers.return }}
@@ -856,7 +960,7 @@ workflow:
           tile_layers: ${{ workflow.base_map_defs.return }}
           static: false
           title: null
-          output_type: html
+          output_type: json
           max_zoom: 15
           legend_style:
             placement: bottom-right
@@ -864,26 +968,19 @@ workflow:
           argnames: [geo_layers, view_state]
           argvalues: ${{ workflow.home_range_map_and_view.return }}
 
-      - name: Persist Home Range Map (HTML) per Group
-        id: persist_home_range_map_html
-        task: persist_text
-        partial:
-          root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-          filename_suffix: home_range_map
-        mapvalues:
-          argnames: text
-          argvalues: ${{ workflow.home_range_map.return }}
-
       - name: Home Range Map Widget Views
         id: home_range_map_widget_views
-        task: create_map_widget_single_view
+        task: create_map_v2_widget_single_view
+        skipif:
+          conditions:
+            - never
         partial:
           title: "Home Range Map"
         map:
           argnames:
             - view
             - data
-          argvalues: ${{ workflow.persist_home_range_map_html.return }}
+          argvalues: ${{ workflow.home_range_map.return }}
 
       - name: Home Range Map Widget
         id: home_range_map_widget

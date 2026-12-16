@@ -8,7 +8,7 @@ channels = [
 platforms = ['linux-64', 'osx-arm64', 'osx-64', 'win-64']
 
 [dependencies]
-wt-compiler = "==0.10.2"
+wt-compiler = "==0.13.0"
 graphviz = "*"
 # wt-compiler writes VERSION.yaml with `YAML(typ="safe").dump(..., dst.open("wb"))`
 # but only asks for `ruamel.yaml >=0.17.0`, and on 0.17.x that dump writes str to
