@@ -46,11 +46,11 @@ metadata:
 
 requirements:
   - name: ecoscope-platform
-    version: ">=2.25.1,<3.0.0"
+    version: ">=2.49.0,<3.0.0"
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.1.1"
+    version: "0.3.8"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -356,6 +356,8 @@ workflow:
       - name: Filters
         id: subject_filters
         task: ecoscope.platform.tasks.config.set_traj_filters
+        partial:
+          trajectory_segment_filter_overrides: []
 
   - id: bounding_box
     task: ecoscope.platform.tasks.config.get_bounding_box
@@ -423,6 +425,7 @@ workflow:
     partial:
       relocations: ${{ workflow.subject_reloc.return }}
       trajectory_segment_filter: ${{ workflow.segment_filter.return }}
+      trajectory_segment_filter_overrides: []
 
   - name: Add Temporal Index to Trajectory
     id: traj_temporal_index
@@ -577,6 +580,8 @@ workflow:
     task: call_home_range_from_args
     partial:
       args: ${{ workflow.home_range_args.return }}
+      groupby_cols: null
+      drop_null_groups: true
     mapvalues:
       argnames: trajectory_gdf
       argvalues: ${{ workflow.subject_traj_groups.return }}
@@ -661,7 +666,7 @@ workflow:
       argvalues: ${{ workflow.home_range_points_wgs84.return }}
 
   - name: Persist Points to Parquet
-    id: persist_home_range_points_parquet
+    id: persist_hr_points_parquet
     task: persist_geoarrow_for_pydeck
     skipif:
       conditions:
@@ -676,7 +681,7 @@ workflow:
       argvalues: ${{ workflow.home_range_points_for_map.return }}
 
   - name: Combine Points and Data URL
-    id: combine_home_range_points_gdf_and_url
+    id: combine_hr_points_gdf_and_url
     task: groupbykey_passthrough_skip
     skipif:
       conditions:
@@ -684,7 +689,7 @@ workflow:
     partial:
       iterables:
         - ${{ workflow.home_range_points_for_map.return }}
-        - ${{ workflow.persist_home_range_points_parquet.return }}
+        - ${{ workflow.persist_hr_points_parquet.return }}
 
   - name: Home Range Points Layer
     id: home_range_points_layer
@@ -717,7 +722,7 @@ workflow:
       zoom: false
     mapvalues:
       argnames: [geodataframe, data_url]
-      argvalues: ${{ workflow.combine_home_range_points_gdf_and_url.return }}
+      argvalues: ${{ workflow.combine_hr_points_gdf_and_url.return }}
 
   # Per-group files, hash-named to match the dashboard's per-view "Files" tab
   # (same CompositeFilter -> hash encoding the FE uses for `views_json` keys),
@@ -778,6 +783,7 @@ workflow:
         partial:
           columns:
             - percentile
+          skip_missing: false
         mapvalues:
           argnames: df
           argvalues: ${{ workflow.home_range_pct_rounded.return }}
@@ -787,8 +793,11 @@ workflow:
         task: apply_color_map
         partial:
           input_column_name: percentile
-          colormap: RdYlGn_r
+          # Colours follow class order (low to high) since ecoscope 2.43.1, so 50% is red.
+          colormap: RdYlGn
           output_column_name: percentile_color
+          no_data_color: null
+          no_data_value: null
         mapvalues:
           argnames: df
           argvalues: ${{ workflow.home_range_pct_to_string.return }}
@@ -866,7 +875,7 @@ workflow:
           argvalues: ${{ workflow.home_range_pct_for_map.return }}
 
       - name: Combine Home Range Percentiles and Data URL
-        id: combine_home_range_pct_gdf_and_url
+        id: combine_hr_pct_gdf_and_url
         task: groupbykey_passthrough_skip
         skipif:
           conditions:
@@ -911,7 +920,7 @@ workflow:
           zoom: false
         mapvalues:
           argnames: [geodataframe, data_url]
-          argvalues: ${{ workflow.combine_home_range_pct_gdf_and_url.return }}
+          argvalues: ${{ workflow.combine_hr_pct_gdf_and_url.return }}
 
       - name: Combine Percentile and Points Layers
         id: home_range_combined_layers

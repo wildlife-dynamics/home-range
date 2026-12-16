@@ -25,8 +25,8 @@
       "properties": {
         "data_source": {
           "$ref": "#/$defs/EarthRangerConnection",
-          "title": "",
-          "description": "Select one of your configured data sources."
+          "description": "Select one of your configured data sources.",
+          "title": ""
         }
       },
       "required": [
@@ -39,23 +39,19 @@
       "additionalProperties": false,
       "properties": {
         "since": {
+          "description": "The start time",
           "format": "date-time",
           "title": "Since",
-          "type": "string",
-          "description": "The start time"
+          "type": "string"
         },
         "until": {
+          "description": "The end time",
           "format": "date-time",
           "title": "Until",
-          "type": "string",
-          "description": "The end time"
+          "type": "string"
         },
         "timezone": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/TimezoneInfo"
-            }
-          ],
+          "$ref": "#/$defs/TimezoneInfo",
           "default": null,
           "title": "Timezone"
         }
@@ -77,9 +73,9 @@
           "additionalProperties": false,
           "properties": {
             "subject_group_name": {
+              "description": "\u26a0\ufe0f The use of a group with mixed subtypes could lead to unexpected results",
               "title": "Subject Group Name",
               "type": "string",
-              "description": "\u26a0\ufe0f The use of a group with mixed subtypes could lead to unexpected results",
               "ecoscope:transform": [
                 {
                   "transformer": "EarthRangerEnumResolver",
@@ -92,10 +88,10 @@
             },
             "include_subject_additional": {
               "default": false,
-              "title": "Include Subject Additional",
-              "type": "boolean",
               "description": "Whether or not to include the subject's free-form `additional` JSON",
-              "ecoscope:advanced": true
+              "ecoscope:advanced": true,
+              "title": "Include Subject Additional",
+              "type": "boolean"
             }
           },
           "required": [
@@ -115,20 +111,16 @@
           "additionalProperties": false,
           "properties": {
             "bounding_box": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/BoundingBox"
-                }
-              ],
+              "$ref": "#/$defs/BoundingBox",
               "default": {
                 "min_y": -90.0,
                 "max_y": 90.0,
                 "min_x": -180.0,
                 "max_x": 180.0
               },
-              "title": "Bounding Box",
               "description": "Only include observations/events inside this bounding box.",
-              "ecoscope:advanced": true
+              "ecoscope:advanced": true,
+              "title": "Bounding Box"
             },
             "filter_point_coords": {
               "default": [
@@ -145,31 +137,27 @@
                   "x": 1.0
                 }
               ],
+              "description": "Exclude observations/events at these exact coordinates.",
+              "ecoscope:advanced": true,
               "items": {
                 "$ref": "#/$defs/Coordinate"
               },
               "title": "Filter Exact Point Coordinates",
-              "type": "array",
-              "description": "Exclude observations/events at these exact coordinates.",
-              "ecoscope:advanced": true
+              "type": "array"
             },
             "trajectory_segment_filter": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/TrajectorySegmentFilter"
-                }
-              ],
+              "$ref": "#/$defs/TrajectorySegmentFilter",
               "default": {
                 "min_length_meters": 0.001,
-                "max_length_meters": 100000,
-                "min_time_secs": 1,
-                "max_time_secs": 172800,
+                "max_length_meters": 100000.0,
+                "min_time_secs": 1.0,
+                "max_time_secs": 172800.0,
                 "min_speed_kmhr": 0.01,
-                "max_speed_kmhr": 500
+                "max_speed_kmhr": 500.0
               },
-              "title": "Trajectory Filter",
               "description": "Drop trajectory segments outside these length/time/speed bounds.",
-              "ecoscope:advanced": true
+              "ecoscope:advanced": true,
+              "title": "Trajectory Filter"
             }
           },
           "type": "object",
@@ -192,6 +180,7 @@
                   "index_name": "subject_name"
                 }
               ],
+              "description": "",
               "items": {
                 "anyOf": [
                   {
@@ -204,8 +193,7 @@
                 "title": "Group by"
               },
               "title": " ",
-              "type": "array",
-              "description": ""
+              "type": "array"
             }
           },
           "type": "object",
@@ -294,8 +282,9 @@
                   "min_zoom": 0
                 }
               ],
+              "description": "Select tile layers to use as base layers in map outputs. The first layer in the list will be the bottommost layer displayed.",
+              "ecoscope:advanced": true,
               "items": {
-                "title": "Base Layer",
                 "anyOf": [
                   {
                     "description": "A tiled raster layer loaded on-demand from a URL template (e.g., base maps).",
@@ -313,8 +302,8 @@
                         "default": 1,
                         "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                         "ecoscope:advanced": true,
-                        "maximum": 1.0,
-                        "minimum": 0.0,
+                        "maximum": 1,
+                        "minimum": 0,
                         "title": "Layer Opacity",
                         "type": "number"
                       }
@@ -338,8 +327,8 @@
                         "default": 1,
                         "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                         "ecoscope:advanced": true,
-                        "maximum": 1.0,
-                        "minimum": 0.0,
+                        "maximum": 1,
+                        "minimum": 0,
                         "title": "Layer Opacity",
                         "type": "number"
                       }
@@ -363,8 +352,8 @@
                         "default": 1,
                         "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                         "ecoscope:advanced": true,
-                        "maximum": 1.0,
-                        "minimum": 0.0,
+                        "maximum": 1,
+                        "minimum": 0,
                         "title": "Layer Opacity",
                         "type": "number"
                       }
@@ -388,8 +377,8 @@
                         "default": 1,
                         "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                         "ecoscope:advanced": true,
-                        "maximum": 1.0,
-                        "minimum": 0.0,
+                        "maximum": 1,
+                        "minimum": 0,
                         "title": "Layer Opacity",
                         "type": "number"
                       }
@@ -413,8 +402,8 @@
                         "default": 1,
                         "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                         "ecoscope:advanced": true,
-                        "maximum": 1.0,
-                        "minimum": 0.0,
+                        "maximum": 1,
+                        "minimum": 0,
                         "title": "Layer Opacity",
                         "type": "number"
                       }
@@ -436,8 +425,8 @@
                         "default": 1,
                         "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                         "ecoscope:advanced": true,
-                        "maximum": 1.0,
-                        "minimum": 0.0,
+                        "maximum": 1,
+                        "minimum": 0,
                         "title": "Custom Layer Opacity",
                         "type": "number"
                       },
@@ -457,12 +446,11 @@
                     "title": "Custom Layer (Advanced)",
                     "type": "object"
                   }
-                ]
+                ],
+                "title": "Base Layer"
               },
               "title": " ",
-              "type": "array",
-              "description": "Select tile layers to use as base layers in map outputs. The first layer in the list will be the bottommost layer displayed.",
-              "ecoscope:advanced": true
+              "type": "array"
             }
           },
           "type": "object",
@@ -479,6 +467,7 @@
             "geoparquet",
             "csv"
           ],
+          "description": "The output format",
           "items": {
             "enum": [
               "csv",
@@ -488,7 +477,6 @@
           },
           "title": "Filetypes",
           "type": "array",
-          "description": "The output format",
           "uniqueItems": true,
           "ecoscope:advanced": true
         }
@@ -732,9 +720,6 @@
           "const": "Auto-scale",
           "default": "Auto-scale",
           "ecoscope:advanced": true,
-          "enum": [
-            "Auto-scale"
-          ],
           "title": "Grid Cell Size",
           "type": "string"
         }
@@ -792,11 +777,7 @@
           "type": "string"
         },
         "location_error_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/BbmmLocationErrorSettings"
-            }
-          ],
+          "$ref": "#/$defs/BbmmLocationErrorSettings",
           "default": {
             "location_error": 20.0
           },
@@ -813,11 +794,7 @@
           }
         },
         "time_step_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/BbmmTimeStepSettings"
-            }
-          ],
+          "$ref": "#/$defs/BbmmTimeStepSettings",
           "default": {
             "time_step_seconds": 60.0
           },
@@ -836,11 +813,7 @@
           }
         },
         "expansion_factor_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/BbmmExpansionFactorSettings"
-            }
-          ],
+          "$ref": "#/$defs/BbmmExpansionFactorSettings",
           "default": {
             "expansion_factor": 1.3
           },
@@ -858,11 +831,7 @@
           }
         },
         "max_data_gap_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/BbmmMaxDataGapSettings"
-            }
-          ],
+          "$ref": "#/$defs/BbmmMaxDataGapSettings",
           "default": {
             "max_data_gap_seconds": 14400.0
           },
@@ -937,14 +906,11 @@
           "const": "Customize",
           "default": "Customize",
           "ecoscope:advanced": true,
-          "enum": [
-            "Customize"
-          ],
           "title": "Grid Cell Size",
           "type": "string"
         },
         "grid_cell_size": {
-          "default": 5000,
+          "default": 5000.0,
           "description": "Define the resolution of the raster grid (in the unit of measurement defined by the coordinate reference system set below). A smaller grid cell size provides more detail, while a larger size generalizes the data.",
           "exclusiveMaximum": 10000,
           "exclusiveMinimum": 0,
@@ -995,11 +961,7 @@
       "description": "Elliptical Time-Density. `crs`/`percentiles` are property names shared\nwith `McpMethodArgs`/`BbmmMethodArgs` where the same concept applies (see\nmodule docstring). `speed_settings` is this variant's own genuinely-\nrequired disambiguator.\n\nOpacity is intentionally not a field here - it's a map-style concern\n(`home_range_opacity`/`set_layer_opacity` in spec.yaml), not an algorithm\nsetting, so it isn't duplicated per method.",
       "properties": {
         "grid_cell_size_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/EtdGridCellSizeSettings"
-            }
-          ],
+          "$ref": "#/$defs/EtdGridCellSizeSettings",
           "default": {
             "auto_scale_or_custom_cell_size": {
               "auto_scale_or_custom": "Auto-scale"
@@ -1034,11 +996,7 @@
           "type": "string"
         },
         "speed_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/EtdSpeedSettings"
-            }
-          ],
+          "$ref": "#/$defs/EtdSpeedSettings",
           "default": {
             "max_speed_factor": 1.05
           },
@@ -1055,11 +1013,7 @@
           }
         },
         "expansion_factor_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/EtdExpansionFactorSettings"
-            }
-          ],
+          "$ref": "#/$defs/EtdExpansionFactorSettings",
           "default": {
             "expansion_factor": 1.3
           },
@@ -1167,11 +1121,7 @@
           "uniqueItems": true
         },
         "show_relocations_settings": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/McpShowRelocationsSettings"
-            }
-          ],
+          "$ref": "#/$defs/McpShowRelocationsSettings",
           "default": {
             "show_relocations": false
           },
